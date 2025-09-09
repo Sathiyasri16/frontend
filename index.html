@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AttendX — BAIMS Frontend</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Libraries (UMD bundles) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6/dist/ethers.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs2@0.0.2/qrcode.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">AX</div>
+        <div>
+          <div class="title">AttendX — BAIMS</div>
+          <div class="sub">Accurate • Secure • Verifiable</div>
+        </div>
+      </div>
+      <div class="head-actions">
+        <span class="pill" id="activeRolePill">Role: Guest</span>
+        <button class="btn ghost small" id="notifyBtn">Alerts</button>
+        <button class="btn small" id="connectBtn">Connect Wallet</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside>
+        <nav class="nav">
+          <div class="nav-sec">
+            <div class="nav-head">Main</div>
+            <a href="#" data-target="home" class="active">Home</a>
+            <a href="#" data-target="auth">Login</a>
+            <a href="#" data-target="dashboard">Dashboard</a>
+          </div>
+          <div class="nav-sec">
+            <div class="nav-head">Attendance</div>
+            <a href="#" data-target="mark">Mark Attendance</a>
+            <a href="#" data-target="qr">QR Scanner</a>
+            <a href="#" data-target="geo">Geo Check‑in</a>
+          </div>
+          <div class="nav-sec">
+            <div class="nav-head">Insights</div>
+            <a href="#" data-target="reports">Reports</a>
+            <a href="#" data-target="alerts">Alerts</a>
+            <a href="#" data-target="chain">Blockchain</a>
+          </div>
+          <div class="nav-sec">
+            <div class="nav-head">System</div>
+            <a href="#" data-target="settings">Settings</a>
+          </div>
+        </nav>
+      </aside>
+
+      <main>
+        <!-- Home -->
+        <section id="home" class="section">
+          <div class="hero">
+            <div class="hero-card">
+              <h1>Effective, Transparent Attendance</h1>
+              <p>Role-based access, verifiable records, and actionable analytics for schools and colleges.</p>
+              <div class="row">
+                <button class="btn brand" data-goto="auth">Get Started</button>
+                <button class="btn ghost" data-goto="dashboard">View Dashboard</button>
+                <span class="badge success">On-chain Ready</span>
+                <span class="badge warn">Geo Check-in</span>
+              </div>
+            </div>
+            <div class="grid">
+              <div class="card">
+                <h3>Quick Links</h3>
+                <div class="row">
+                  <button class="btn small" data-goto="qr">Open QR Scanner</button>
+                  <button class="btn small" data-goto="mark">Mark Attendance</button>
+                  <button class="btn small" data-goto="reports">Open Reports</button>
+                </div>
+              </div>
+              <div class="card">
+                <h3>System Status</h3>
+                <div class="row" style="gap:12px">
+                  <span><span class="status-dot dot-green"></span> Camera</span>
+                  <span><span class="status-dot dot-green"></span> Storage</span>
+                  <span><span class="status-dot dot-amber"></span> Chain</span>
+                </div>
+                <div class="muted">Use HTTPS/localhost for camera scanning and permissions.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Auth -->
+        <section id="auth" class="section hidden">
+          <div class="card">
+            <h2>Login</h2>
+            <div class="tabbar" id="roleTabs">
+              <div class="tab active" data-role="Teacher">Teacher</div>
+              <div class="tab" data-role="Admin">Admin</div>
+              <div class="tab" data-role="Student">Student</div>
+              <div class="tab" data-role="Parent">Parent</div>
+            </div>
+            <div class="grid" style="grid-template-columns:1fr .8fr; gap:14px">
+              <form id="loginForm" class="card" onsubmit="return false">
+                <div class="row">
+                  <div class="field" style="flex:1">
+                    <label>Email / ID</label>
+                    <input id="loginUser" placeholder="e.g. teacher@school.edu or STUD123"/>
+                  </div>
+                  <div class="field" style="flex:1">
+                    <label>Password / PIN</label>
+                    <input id="loginPass" type="password" placeholder="••••••••"/>
+                  </div>
+                </div>
+                <div class="row" style="justify-content:space-between;margin-top:8px">
+                  <div class="row" style="gap:8px">
+                    <button class="btn brand" id="doLogin">Login</button>
+                    <button class="btn ghost" id="demoLogin">Quick Demo</button>
+                  </div>
+                  <span class="muted">Notifications appear near session controls</span>
+                </div>
+              </form>
+
+              <div class="card">
+                <h3>Biometric (Demo)</h3>
+                <p class="muted">Simulated fingerprint check for demos; replace with WebAuthn in production.</p>
+                <button class="btn" id="bioBtn">Start Biometric</button>
+                <div id="bioStatus" class="muted" style="margin-top:8px">Idle</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dashboard -->
+        <section id="dashboard" class="section hidden">
+          <div class="grid cards">
+            <div class="card"><h3>Today’s Attendance</h3><div class="metric" id="kpiToday">—</div><div class="muted">Auto-updated</div></div>
+            <div class="card"><h3>Absent Flags</h3><div class="metric" id="kpiAbsent">—</div><div class="muted">Alerts enabled</div></div>
+            <div class="card"><h3>Late Check-ins</h3><div class="metric" id="kpiLate">—</div><div class="muted">10–20 min</div></div>
+            <div class="card"><h3>On-chain Writes</h3><div class="metric" id="kpiChain">Idle</div><div class="muted">Optional</div></div>
+          </div>
+          <div class="split" style="margin-top:14px">
+            <div class="card"><h3>Class Attendance (%)</h3><canvas id="chartBar"></canvas></div>
+            <div class="card"><h3>Student Trend (30d)</h3><canvas id="chartLine"></canvas></div>
+          </div>
+        </section>
+
+        <!-- Mark Attendance -->
+        <section id="mark" class="section hidden">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px">
+            <h2>Mark Attendance</h2>
+            <div class="row">
+              <select id="classSelect">
+                <option value="10-A">Class 10-A</option>
+                <option value="10-B">Class 10-B</option>
+                <option value="12-Science">Class 12-Science</option>
+              </select>
+              <input type="date" id="markDate"/>
+              <button class="btn small" id="saveMarkBtn">Save</button>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:10px">
+            <button class="btn small" data-goto="qr">Scan QR</button>
+            <button class="btn small" id="geoQuick">Geo Check‑in</button>
+            <button class="btn small" id="genQRForStudent">Generate Student QR</button>
+          </div>
+          <div id="qrGenWrap" class="card hidden">
+            <h3>QR Code (Student ID)</h3>
+            <div class="row">
+              <input id="qrInput" placeholder="e.g. STUD123" />
+              <button class="btn small" id="qrMakeBtn">Make QR</button>
+            </div>
+            <div id="qrcode" style="margin-top:10px"></div>
+          </div>
+          <div class="card" style="margin-top:10px;overflow:auto">
+            <table id="studentsTable">
+              <thead>
+                <tr><th style="min-width:120px">Student</th><th>ID</th><th>Status</th><th>Toggle</th><th>Last Scan</th></tr>
+              </thead>
+              <tbody id="studentsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- QR Scanner -->
+        <section id="qr" class="section hidden">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px">
+            <h2>QR Scanner</h2>
+            <div class="row">
+              <button class="btn small" id="startQR">Start</button>
+              <button class="btn small" id="stopQR">Stop</button>
+            </div>
+          </div>
+          <div class="card">
+            <div id="qr-reader" style="width:100%"></div>
+            <div class="muted" id="qrStatus" style="margin-top:8px">Scanner idle</div>
+          </div>
+        </section>
+
+        <!-- Geo Check-in -->
+        <section id="geo" class="section hidden">
+          <h2>Geo Check‑in</h2>
+          <div class="card">
+            <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+              <div class="field"><label>School Lat</label><input id="schoolLat" value="12.9716"/></div>
+              <div class="field"><label>School Lng</label><input id="schoolLng" value="77.5946"/></div>
+              <div class="field"><label>Allowed Radius (m)</label><input id="radiusM" value="150"/></div>
+              <div class="field"><label>Action</label><button class="btn small" id="checkGeo">Check Position</button></div>
+            </div>
+            <div class="row" style="margin-top:8px;gap:12px">
+              <span class="badge" id="geoBadge">Distance: n/a</span>
+              <button class="btn small" id="geoCheckIn">Check‑in</button>
+            </div>
+            <div class="muted">Location permission is required for browser geolocation.</div>
+          </div>
+        </section>
+
+        <!-- Reports -->
+        <section id="reports" class="section hidden">
+          <h2>Reports</h2>
+          <div class="split">
+            <div class="card"><h3>Monthly Attendance</h3><canvas id="chartPie"></canvas></div>
+            <div class="card">
+              <h3>Absenteeism List</h3>
+              <table>
+                <thead><tr><th>Student</th><th>ID</th><th>Days Absent</th><th>Flag</th></tr></thead>
+                <tbody id="absentBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Alerts -->
+        <section id="alerts" class="section hidden">
+          <h2>Alerts & Automation</h2>
+          <div class="card">
+            <div class="row" style="justify-content:space-between">
+              <div class="row" style="gap:12px">
+                <label class="row" style="gap:8px;align-items:center">
+                  <input type="checkbox" id="alertParents" checked/> Notify parents on absence
+                </label>
+                <label class="row" style="gap:8px;align-items:center">
+                  <input type="checkbox" id="alertStudents" checked/> Remind students on irregularities
+                </label>
+              </div>
+              <button class="btn small" id="pushTest">Send Test</button>
+            </div>
+          </div>
+          <div class="card" style="margin-top:10px">
+            <h3>Recent Events</h3>
+            <div id="eventsLog" class="muted">No events yet</div>
+          </div>
+        </section>
+
+        <!-- Blockchain -->
+        <section id="chain" class="section hidden">
+          <h2>Blockchain (Optional)</h2>
+          <div class="card">
+            <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px">
+              <div>
+                <div class="field"><label>Account</label><input id="acct" disabled placeholder="Not connected"/></div>
+                <div class="field"><label>Network</label><input id="net" disabled placeholder="—"/></div>
+              </div>
+              <div>
+                <div class="field"><label>Contract Address</label><input id="ctrAddr" placeholder="0x..." /></div>
+                <div class="field">
+                  <label>ABI (recordAttendance)</label>
+                  <textarea id="ctrAbi" rows="5" placeholder='[{"inputs":[{"name":"studentId","type":"string"},{"name":"status","type":"bool"},{"name":"ts","type":"uint256"},{"name":"method","type":"string"}],"name":"recordAttendance","outputs":[],"stateMutability":"nonpayable","type":"function"}]'></textarea>
+                </div>
+              </div>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn small" id="chainWriteBtn">Record Sample On‑chain</button>
+              <span class="muted" id="chainMsg">Idle</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section id="settings" class="section hidden">
+          <h2>Settings</h2>
+          <div class="card">
+            <div class="row" style="gap:12px">
+              <button class="btn small" id="seedBtn">Seed Demo Data</button>
+              <button class="btn small" id="resetBtn">Reset Storage</button>
+              <button class="btn small" id="printBtn">Print Report</button>
+              <button class="btn small" id="csvBtn">Download CSV</button>
+            </div>
+            <div class="muted" style="margin-top:8px">Demo data is stored in localStorage.</div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="foot">AttendX — BAIMS • Demo Frontend</div>
+  </div>
+
+  <div class="toast-wrap" id="toasts"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
